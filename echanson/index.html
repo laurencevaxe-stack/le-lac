@@ -174,6 +174,9 @@ img{max-width:100%;display:block}
 #snd{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;background:rgba(255,245,225,.16);border:1px solid rgba(255,235,200,.4);display:grid;place-items:center;color:#f3dfb8}
 #snd svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #skip{position:absolute;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom));margin:0;text-align:center;color:rgba(243,223,184,.75);font-size:13px;letter-spacing:.04em}
+#play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:84px;height:84px;border-radius:50%;background:rgba(20,10,6,.45);border:1px solid rgba(243,223,184,.6);display:grid;place-items:center;color:#f3dfb8}
+#play svg{width:30px;height:30px;margin-left:5px;fill:currentColor}
+#pass{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));min-height:44px;padding:0 18px;border-radius:22px;color:rgba(243,223,184,.85);font-size:14px;border:1px solid rgba(243,223,184,.35)}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01s!important}}
 </style>
@@ -241,7 +244,9 @@ img{max-width:100%;display:block}
 </main>
 
 <div id="intro" role="button" aria-label="Passer l'introduction" tabindex="0">
-  <video id="vid" playsinline preload="auto" poster="img/intro-poster.jpg" src="intro.mp4"></video>
+  <video id="vid" playsinline webkit-playsinline preload="auto" poster="img/intro-poster.jpg" src="intro.mp4"></video>
+  <button id="play" hidden aria-label="Lancer la vidéo d'introduction"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></button>
+  <button id="pass" hidden>Passer</button>
   <button id="snd" hidden aria-label="Activer le son"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/></svg></button>
   <p id="skip">Toucher pour passer</p>
 </div>
@@ -521,8 +526,16 @@ $('#somm-hit').addEventListener('click',listen);
 /* ---------- intro vidéo, interrompable d'un toucher ---------- */
 const intro=$('#intro'),vid=$('#vid');let gone=false;
 function endIntro(){if(gone)return;gone=true;intro.classList.add('out');setTimeout(()=>{vid.pause();intro.remove()},750)}
-function playIntro(){vid.muted=false;const p=vid.play();if(p&&p.catch)p.catch(()=>{vid.muted=true;$('#snd').hidden=false;vid.play().catch(()=>endIntro())})}
-intro.addEventListener('click',e=>{if(e.target.closest('#snd')){vid.muted=false;$('#snd').hidden=true;vid.play().catch(()=>{});return}ac();endIntro()});
+let waiting=false;
+function wait(){if(gone||!vid.paused)return;waiting=true;$('#play').hidden=false;$('#pass').hidden=false;$('#snd').hidden=true;$('#skip').textContent='Toucher pour entrer'}
+function playIntro(){vid.muted=false;const p=vid.play();if(p&&p.catch)p.catch(()=>{vid.muted=true;vid.setAttribute('muted','');const q=vid.play();if(q&&q.then)q.then(()=>{$('#snd').hidden=false},wait);else wait()});
+ setTimeout(()=>{if(vid.paused&&!vid.currentTime)wait()},1800)}
+intro.addEventListener('click',e=>{
+ if(e.target.closest('#pass')){ac();endIntro();return}
+ if(e.target.closest('#snd')){vid.muted=false;$('#snd').hidden=true;vid.play().catch(()=>{});return}
+ ac();
+ if(waiting){waiting=false;$('#play').hidden=true;$('#pass').hidden=true;$('#skip').textContent='Toucher pour passer';vid.muted=false;vid.removeAttribute('muted');vid.currentTime=0;vid.play().catch(()=>{vid.muted=true;vid.play().catch(endIntro)});return}
+ endIntro()});
 intro.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '||e.key==='Escape')endIntro()});
 vid.addEventListener('ended',()=>setTimeout(endIntro,1100));
 vid.addEventListener('error',endIntro);
